@@ -27,9 +27,7 @@ namespace ACL {
 
         constexpr StrView& operator =(StrView&&) noexcept = default;
 
-        [[nodiscard]] constexpr operator StrView<const Char>() const noexcept requires(!isConst<Char>) {
-            return StrView<const Char>(data.begin(), data.getLength());
-        }
+        constexpr StrView(const StrView<NoConst<Char>>& other) noexcept requires(isConst<Char>) : data(other.range()) {};
 
         template <size length>
         constexpr StrView(Char (&cstring)[length]) noexcept : data(cstring) {
@@ -42,6 +40,10 @@ namespace ACL {
         constexpr StrView(const Range<Char>& range) noexcept : data(range) {
             if (data && *data.back() == '\0')
                 data = data.range(0, data.getLength() - 1);
+        }
+
+        [[nodiscard]] constexpr Range<Char> range() const noexcept {
+            return data;
         }
 
         [[nodiscard]] constexpr Optional<Char&> operator [](size index) const noexcept {

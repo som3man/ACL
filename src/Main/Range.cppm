@@ -43,8 +43,10 @@ namespace ACL {
 
         constexpr ~Range() noexcept = default;
 
-        [[nodiscard]] constexpr operator Range<const Type>() const noexcept requires(!isConst<Type>) {
-            return Range<const Type>(data, length);
+        constexpr Range(const Range<NoConst<Type>>& other) noexcept requires(isConst<Type>) {
+            data = other.begin();
+
+            length = other.getLength();
         }
 
         constexpr Range(const Range& range, size start, size length) noexcept {
