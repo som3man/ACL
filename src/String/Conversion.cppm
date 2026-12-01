@@ -3,6 +3,8 @@
 
 module;
 
+#include <cmath>
+
 export module ACL.String:Conversion;
 
 import ACL.Main;
@@ -67,10 +69,65 @@ namespace ACL {
         }
     }
 
-    export template <typename Char, typename Type> requires(isInteger<Type>)
-    constexpr StrView<Char> operator >>(StrView<Char> string, Type& number) {
-        if (!string)
+    template <typename Type> requires(isFloat<Type>)
+    struct ToString<Type> {
+        Type value;
+
+        u8 precision;
+
+        char separator;
+    };
+
+    export template <typename Type> requires(isFloat<Type>)
+    constexpr String& operator <<(String& string, ToString<Type> toString) {
+        if (std::isnan(toString.value))
+            return string << "nan";
+
+        if (std::isinf(toString.value)) {
+            if (toString.value < 0.0)
+                string << '-';
+
+            return string << "infinity";
+        }
+
+        if (toString.value < 0.0) {
+            toString.value = -toString.value;
+
+            string << '-';
+        }
+
+        auto whole = static_cast<u64>(toString.value);
+
+        string << whole << toString.separator;
+
+        if (!toString.precision)
             return string;
+        else if (toString.precision == u8max)
+            toString.precision -= 1;
+
+        toString.precision += 1;
+        
+        auto frac = static_cast<u64>(toString.value * toString.precision);
+
+        frac -= whole * toString.precision;
+
+        if (frac % 10 >= 5)
+            frac += 10;
+
+        frac /= 10;
+
+        return string << frac;
+    }
+
+    export template <typename Type> requires(isFloat<Type>)
+    constexpr String& operator <<(String& string, Type number) {
+        return string << ToString<Type>(number, 2, '.');
+    }
+
+    template <typename Char, typename Type>
+    constexpr void ReadInteger(StrView<Char>& string, Type& number) {
+        if (!string)
+            return;
 
         number = 0;
 
@@ -78,7 +135,7 @@ namespace ACL {
 
         if (*string.front() == '-') {
             if constexpr (isUnsigned<Type>)
-                return string;
+                return;
 
             isNeg = true;
 
@@ -100,6 +157,119 @@ namespace ACL {
             if (isNeg)
                 number = -number;
         }
+    }
+
+    export template <typename Char, typename Type> requires(isInteger<Type>)
+    constexpr StrView<Char> operator >>(StrView<Char> string, Type& number) {
+        if (!string)
+            return string;
+
+        ReadInteger(string, number);
+
+        if (!string || (*string.front() != 'e' && *string.front() != 'E'))
+            return string;
+
+        string.CutFront(1);
+
+        u32 exp = 0;
+
+        ReadInteger(string, exp);
+
+        while (exp) {
+            exp -= 1;
+
+            number *= 10;
+        }
+
+        return string;
+    }
+
+    consteval bool StrToIntTest() {
+        StrView str = "-2026";
+
+        i32 number = 0;
+
+        str >> number;
+
+        if (number != -2026)
+            return false;
+
+        str = "7E4";
+
+        str >> number;
+
+        if (number != 70000)
+            return false;
+
+        return true;
+    }
+
+    static_assert(StrToIntTest());
+
+    export template <typename Char, typename Type> requires(isFloat<Type>)
+    constexpr StrView<Char> operator >>(StrView<Char> string, Type& number) {
+        if (!string)
+            return string;
+
+        i64 whole = 0;
+
+        ReadInteger(string, whole);
+
+        number = whole;
+
+        if (!string)
+            return string;
+
+        if (*string.front() == '.') {
+            u64 frac = 0;
+
+            string.CutFront(1);
+
+            size l = string.getLength();
+
+            ReadInteger(string, frac);
+
+            if (l != string.getLength()) {
+                size c = l - string.getLength();
+
+                u64 e = 1;
+
+                while (c) {
+                    c -= 1;
+
+                    e *= 10;
+                }
+
+                number += static_cast<Type>(frac) / e;
+            }
+        }
+
+        if (!string || (*string.front() != 'e' && *string.front() != 'E'))
+            return string;
+
+        i64 exp = 0;
+
+        string.CutFront(1);
+
+        ReadInteger(string, exp);
+
+        bool negExp = exp < 0;
+
+        if (negExp)
+            exp = -exp;
+
+        u64 e = 1;
+
+        while (exp) {
+            exp -= 1;
+
+            e *= 10;
+        }
+
+        if (negExp)
+            number /= e;
+        else
+            number *= e;
 
         return string;
     }
