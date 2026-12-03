@@ -57,7 +57,7 @@ namespace ACL {
 
         constexpr String(const String& other) : array(other.array) {};
 
-        constexpr String(String&& other) : array(other.array) {};
+        constexpr String(String&& other) : array(Move(other.array)) {};
 
         constexpr ~String() {};
 
@@ -225,6 +225,26 @@ namespace ACL {
 
         [[nodiscard]] constexpr StrView<char> view(size index, size length) noexcept {
             return view().view(index, length);
+        }
+
+        [[nodiscard]] constexpr StrView<const char> view(size index, size length) const noexcept {
+            return view().view(index, length);
+        }
+
+        [[nodiscard]] constexpr StrView<char> viewTo(size index) noexcept {
+            return view().viewTo(index);
+        }
+
+        [[nodiscard]] constexpr StrView<const char> viewTo(size index) const noexcept {
+            return view().viewTo(index);
+        }
+
+        [[nodiscard]] constexpr StrView<char> viewFrom(size index) noexcept {
+            return view().viewFrom(index);
+        }
+
+        [[nodiscard]] constexpr StrView<const char> viewFrom(size index) const noexcept {
+            return view().viewFrom(index);
         }
 
         constexpr String& operator +=(StrView<const char> view) {

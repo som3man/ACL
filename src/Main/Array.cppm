@@ -166,6 +166,9 @@ namespace ACL {
         }
 
         constexpr Array& operator =(const Array& other) {
+            if (this == &other)
+                return *this;
+
             if (capacity * 2 < other.getLength())
                 Expand(other.getLength() - capacity);
             else if (capacity < other.getLength())
@@ -203,6 +206,9 @@ namespace ACL {
         }
 
         constexpr Array& operator =(Array&& other) {
+            if (this == &other)
+                return *this;
+
             Free();
 
             Swap(data, other.data);
@@ -563,35 +569,56 @@ namespace ACL {
             return length;
         }
 
-        // Compares every data with value.
+        [[nodiscard]] constexpr SearchResult SearchSequential(const Type& value, auto&& getData) const {
+            return range().SearchSequential(value, Forward(getData));
+        }
+
         [[nodiscard]] constexpr SearchResult SearchSequential(const Type& value) const {
             return range().SearchSequential(value);
         }
 
-        // Compares data with value using binary search.
-        // Array must be sorted.
+        [[nodiscard]] constexpr SearchResult SearchSorted(const Type& value, auto&& getData) const {
+            return range().SearchSorted(value, Forward(getData));
+        }
+
         [[nodiscard]] constexpr SearchResult SearchSorted(const Type& value) const {
             return range().SearchSorted(value);
         }
 
-        // Emplaces new data by binary searching its place.
-        // Array must be sorted.
-        template <typename... Args> requires(hasConstructor<Type, Args...> && hasConstructor<Type, Type&&>)
-        constexpr Type& EmplaceSorted(Args&&... args) {
-            Type value(Forward<Args>(args)...);
+        constexpr Type& EmplaceSorted(Type&& value, auto&& getData) {
+            auto sr = SearchSorted(value, Forward(getData));
 
+            return EmplaceStrict(sr.index, Move(value));
+        }
+
+        constexpr Type& EmplaceSorted(Type&& value) {
             auto sr = SearchSorted(value);
 
             return EmplaceStrict(sr.index, Move(value));
         }
 
-        // Erases data by binary searching it.
-        // Array must be sorted.
-        constexpr void EraseSorted(const Type& value) {
+        constexpr Optional<size> EraseSorted(const Type& value, auto&& getData) {
+            auto sr = SearchSorted(value, Forward(getData));
+
+            if (sr.found) {
+                EraseStrict(sr.index);
+
+                return sr.index;
+            }
+
+            return {};
+        }
+
+        constexpr Optional<size> EraseSorted(const Type& value) {
             auto sr = SearchSorted(value);
 
-            if (sr.found)
+            if (sr.found) {
                 EraseStrict(sr.index);
+
+                return sr.index;
+            }
+
+            return {};
         }
 
         // Returns false if Arrays have different lengths.
@@ -643,6 +670,47 @@ namespace ACL {
                 return {};
 
             return data[length - 1];
+        }
+
+        [[nodiscard]] constexpr Array<Optional<Type&>> References() noexcept {
+            Array<Optional<Type&>> result = {};
+
+            result.EmplaceBackMany(getLength());
+
+            for (size i = 0; i < getLength(); i++)
+                result.begin()[i] = begin()[i];
+
+            return result;
+        }
+
+        [[nodiscard]] constexpr Array<Optional<const Type&>> References() const noexcept {
+            Array<Optional<const Type&>> result = {};
+
+            result.EmplaceBackMany(getLength());
+
+            for (size i = 0; i < getLength(); i++)
+                result.begin()[i] = begin()[i];
+
+            return result;
+        }
+
+        constexpr Array& Transform(auto&& func) {
+            range().Transform(Forward(func));
+
+            return *this;
+        }
+
+        template <typename Func> requires(isInvocableNodiscard<bool, Func, const Type&>)
+        constexpr Array& Filter(Func&& func) {
+            Array result = {};
+
+            result.Expand(getLength() / 2);
+
+            for (auto& i : *this)
+                if (func(i))
+                    result.EmplaceBack(Move(i));
+
+            return *this = Move(result);
         }
     };
 
@@ -750,6 +818,14 @@ namespace ACL {
         constexpr const Optional& Use(Func&& func) const {
             if (*this)
                 func(array);
+
+            return *this;
+        }
+
+        template <typename Func> requires(isInvocableNodiscard<Optional, Func, const Array<Type>&>)
+        constexpr Optional& Transform(Func&& func) {
+            if (*this)
+                array = func(array);
 
             return *this;
         }

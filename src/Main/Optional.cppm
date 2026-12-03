@@ -155,6 +155,14 @@ namespace ACL {
             return *this;
         }
 
+        template <typename Func> requires(isInvocableNodiscard<NoConst<Type>, Func, Type&>)
+        constexpr Optional& Transform(Func&& func) {
+            if (initialized)
+                data = Move(func(data));
+
+            return *this;
+        }
+
         // Calls func and returns its result if Optional is not void.
         // Copies Optional if it is void.
         template <typename Func> requires(isInvocableNodiscard<Optional, Func, Type&>)
@@ -296,6 +304,14 @@ namespace ACL {
         constexpr const Optional& Use(Func&& func) const {
             if (pointer)
                 func(*pointer);
+
+            return *this;
+        }
+
+        template <typename Func> requires(isInvocableNodiscard<Type&, Func, const Type&>)
+        constexpr Optional& Transform(Func&& func) {
+            if (pointer)
+                pointer = &func(*pointer);
 
             return *this;
         }

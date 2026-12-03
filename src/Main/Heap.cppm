@@ -55,6 +55,9 @@ namespace ACL {
         }
 
         constexpr Heap& operator =(Heap&& other) {
+            if (this == &other)
+                return *this;
+
             Free();
 
             data = other.data;
@@ -185,6 +188,9 @@ namespace ACL {
         // May share a memory owned by other.
         // Drops sharing if other is void.
         constexpr Shared& operator =(const Shared& other) {
+            if (this == &other)
+                return *this;
+
             Free();
 
             if (other) {
@@ -197,6 +203,9 @@ namespace ACL {
         }
 
         constexpr Shared& operator =(Shared&& other) {
+            if (this == &other)
+                return *this;
+
             Free();
 
             memory = other.memory;

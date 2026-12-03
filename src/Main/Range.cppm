@@ -130,30 +130,44 @@ namespace ACL {
             return range(index, length - index);
         }
 
-        [[nodiscard]] constexpr SearchResult SearchSequential(const Type& value) const {
-            for (unsigned i = 0; i < length; i++)
-                if (data[i] == value)
-                    return { i, true };
+        template <typename Func> requires(isInvocable<Func, const Type&>)
+        [[nodiscard]] constexpr Optional<size> SearchSequential(const Type& value, Func&& getData) const {
+            for (size i = 0; i < length; i++)
+                if (getData(value) == getData(data[i]))
+                    return i;
 
-            return { length, false };
+            return {};
         }
 
-        [[nodiscard]] constexpr SearchResult SearchSorted(const Type& value) const {
+        [[nodiscard]] constexpr Optional<size> SearchSequential(const Type& value) const {
+            return SearchSequential(value, [](const Type& v) -> const Type& {
+                return v;
+            });
+        }
+
+        template <typename Func> requires(isInvocable<Func, const Type&>)
+        [[nodiscard]] constexpr SearchResult SearchSorted(const Type& value, Func&& getData) const {
             if (isVoid())
                 return { 0, false };
 
             size middle = length / 2;
 
-            if (value == data[middle])
+            if (getData(value) == getData(data[middle]))
                 return { middle, true };
-            else if (value < data[middle])
-                return range(0, middle).SearchSorted(value);
+            else if (getData(value) < getData(data[middle]))
+                return range(0, middle).SearchSorted(value, Forward(getData));
 
-            auto result = range(middle + 1, length).SearchSorted(value);
+            auto result = range(middle + 1, length).SearchSorted(value, Forward(getData));
 
             result.index += middle + 1;
 
             return result;
+        }
+
+        [[nodiscard]] constexpr SearchResult SearchSorted(const Type& value) const {
+            return SearchSorted(value, [](const Type& v) -> const Type& {
+                return v;
+            });
         }
 
         [[nodiscard]] constexpr bool operator ==(const Range& other) const noexcept {
@@ -218,6 +232,22 @@ namespace ACL {
                 return {};
 
             return data[length - 1];
+        }
+
+        template <typename Func> requires(isInvocable<Func, Type&> && !isConst<Type>)
+        constexpr Range& Transform(Func&& func) {
+            for (auto& i : *this)
+                func(i);
+
+            return *this;
+        }
+
+        template <typename Func> requires(isInvocable<Func, Type&> && !isConst<Type>)
+        constexpr const Range& Transform(Func&& func) const {
+            for (auto& i : *this)
+                func(i);
+
+            return *this;
         }
     };
 
@@ -288,6 +318,14 @@ namespace ACL {
         constexpr const Optional& Use(Func&& func) const {
             if (*this)
                 func(range);
+
+            return *this;
+        }
+
+        template <typename Func> requires(isInvocableNodiscard<Range<Type>, Func, const Range<Type>&>)
+        constexpr Optional& Transform(Func&& func) {
+            if (*this)
+                range = func(range);
 
             return *this;
         }

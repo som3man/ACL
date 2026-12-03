@@ -320,7 +320,7 @@ namespace ACL {
         }).Else([&](const Error& error) -> Result<Type, Error> {
             string << error;
 
-            return {};
+            return result;
         });
 
         return string;
