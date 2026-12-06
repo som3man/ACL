@@ -14,6 +14,10 @@ target_compile_features(ACL PUBLIC cxx_std_20)
 
 target_sources(ACL PUBLIC FILE_SET CXX_MODULES FILES
     src/ACL.cppm
+    # JSON
+    src/Json/Json.cppm
+    src/Json/Parsing.cppm
+    src/Json/Object.cppm
     # XML
     src/Xml/Xml.cppm
     src/Xml/Parsing.cppm

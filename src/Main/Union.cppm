@@ -276,12 +276,8 @@ namespace ACL {
             return typeIndex == getIndex<Type>();
         }
 
-        [[nodiscard]] constexpr bool operator ==(const Union& other) const noexcept {
+        [[nodiscard]] constexpr bool sameType(const Union& other) const noexcept {
             return typeIndex == other.typeIndex;
-        }
-
-        [[nodiscard]] constexpr bool operator !=(const Union& other) const noexcept {
-            return typeIndex != other.typeIndex;
         }
     };
 
