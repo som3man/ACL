@@ -30,9 +30,16 @@ namespace ACL {
         constexpr StrView(const StrView<NoConst<Char>>& other) noexcept requires(isConst<Char>) : data(other.range()) {};
 
         template <size length>
-        constexpr StrView(Char (&cstring)[length]) noexcept : data(cstring) {
-            if (*data.back() == '\0')
-                data = data.range(0, length - 1);
+        constexpr StrView(Char (&cstring)[length]) noexcept {
+            size l = 0;
+
+            while (l < length && cstring[l])
+                l += 1;
+
+            data = {
+                cstring,
+                l
+            };
         }
 
         constexpr StrView(Char* cstring, size length) noexcept : data(cstring, length) {};
@@ -44,6 +51,10 @@ namespace ACL {
 
         [[nodiscard]] constexpr Range<Char> range() const noexcept {
             return data;
+        }
+
+        [[nodiscard]] constexpr operator Range<Char>() const noexcept {
+            return range();
         }
 
         [[nodiscard]] constexpr Optional<Char&> operator [](size index) const noexcept {
@@ -122,7 +133,7 @@ namespace ACL {
             return *this;
         }
 
-        [[nodiscard]] constexpr StrView CopyFrontUntil(const StrView& symbols) const noexcept {
+        [[nodiscard]] constexpr StrView CopyFrontUntil(const Range<const Char>& symbols) const noexcept {
             size index = 0;
 
             while (index < getLength()) {
@@ -138,7 +149,12 @@ namespace ACL {
             return *this;
         }
 
-        [[nodiscard]] constexpr StrView CopyBackUntil(const StrView& symbols) const noexcept {
+        template <size length>
+        [[nodiscard]] constexpr StrView CopyFrontUntil(const Char (&cstring)[length]) const noexcept {
+            return CopyFrontUntil(Range<const Char>(cstring, length - 1));
+        }
+
+        [[nodiscard]] constexpr StrView CopyBackUntil(const Range<const Char>& symbols) const noexcept {
             size index = getLength() - 1;
 
             while (index != sizemax) {
@@ -152,6 +168,11 @@ namespace ACL {
             }
 
             return *this;
+        }
+
+        template <size length>
+        [[nodiscard]] constexpr StrView CopyBackUntil(const Char (&cstring)[length]) const noexcept {
+            return CopyBackUntil(Range<const Char>(cstring, length - 1));
         }
 
         constexpr StrView CutFront(size count) noexcept {
@@ -170,7 +191,7 @@ namespace ACL {
             return copy.viewFrom(getLength() - count);
         }
 
-        constexpr StrView CutFrontUntil(const StrView& symbols) noexcept {
+        constexpr StrView CutFrontUntil(const Range<const Char>& symbols) noexcept {
             StrView copy = *this;
 
             PopFront([&](char symbol) -> u32 {
@@ -184,7 +205,12 @@ namespace ACL {
             return copy.viewTo(copy.getLength() - getLength());
         }
 
-        constexpr StrView CutBackUntil(const StrView& symbols) noexcept {
+        template <size length>
+        constexpr StrView CutFrontUntil(const Char (&cstring)[length]) noexcept {
+            return CutFrontUntil(Range<const Char>(cstring, length - 1));
+        }
+
+        constexpr StrView CutBackUntil(const Range<const Char>& symbols) noexcept {
             StrView copy = *this;
 
             PopBack([&](char symbol) -> u32 {
@@ -198,7 +224,12 @@ namespace ACL {
             return copy.viewFrom(copy.getLength() - getLength() + 1);
         }
 
-        [[nodiscard]] constexpr bool operator ==(StrView<const Char> other) const noexcept {
+        template <size length>
+        constexpr StrView CutBackUntil(const Char (&cstring)[length]) noexcept {
+            return CutBackUntil(Range<const Char>(cstring, length - 1));
+        }
+
+        [[nodiscard]] constexpr bool operator ==(const StrView<const Char>& other) const noexcept {
             if (getLength() != other.getLength())
                 return false;
 
@@ -209,23 +240,23 @@ namespace ACL {
             return true;
         }
 
-        [[nodiscard]] constexpr bool operator !=(StrView<const Char> other) const noexcept {
+        [[nodiscard]] constexpr bool operator !=(const StrView<const Char>& other) const noexcept {
             return !(*this == other);
         }
     };
 
-    export std::ostream& operator <<(std::ostream& ostream, StrView<const char> view) {
+    export std::ostream& operator <<(std::ostream& ostream, const StrView<const char>& view) {
         return ostream.write(view.begin(), view.getLength());
     }
 
-    export std::wostream& operator <<(std::wostream& ostream, StrView<const char> view) {
+    export std::wostream& operator <<(std::wostream& ostream, const StrView<const char>& view) {
         for (auto s : view)
             ostream << s;
 
         return ostream;
     }
 
-    export std::wostream& operator <<(std::wostream& ostream, StrView<const wchar_t> view) {
+    export std::wostream& operator <<(std::wostream& ostream, const StrView<const wchar_t>& view) {
         return ostream.write(view.begin(), view.getLength());
     }
 }

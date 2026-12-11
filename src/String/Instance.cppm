@@ -19,24 +19,11 @@ namespace ACL {
     public:
         template <size capacity> requires(capacity > 0)
         constexpr String(const char (&cstring)[capacity]) noexcept {
-            if (cstring[capacity - 1])
-                array.EmplaceBackMany(capacity + 1, '\0');
-            else
-                array.EmplaceBackMany(capacity, '\0');
-
-            std::copy(cstring, cstring + capacity, array.begin());
+            *this = StrView(cstring);
         }
 
         constexpr String(const char* cstring, size length) noexcept {
-            if (!cstring || !length) {
-                array.EmplaceBack('\0');
-
-                return;
-            }
-
-            array.EmplaceBackMany(length + 1, '\0');
-
-            std::copy(cstring, cstring + length, array.begin());
+            *this = StrView(cstring, length);
         }
 
         constexpr String(StrView<const char> view) noexcept {
@@ -213,6 +200,28 @@ namespace ACL {
                 return array.begin()[index];
 
             return {};
+        }
+
+        [[nodiscard]] constexpr Optional<char&> front() noexcept {
+            return array.front();
+        }
+
+        [[nodiscard]] constexpr Optional<const char&> front() const noexcept {
+            return array.front();
+        }
+
+        [[nodiscard]] constexpr Optional<char&> back() noexcept {
+            if (isVoid())
+                return {};
+
+            return end()[-1];
+        }
+
+        [[nodiscard]] constexpr Optional<const char&> back() const noexcept {
+            if (isVoid())
+                return {};
+
+            return end()[-1];
         }
 
         [[nodiscard]] constexpr StrView<char> view() noexcept {
